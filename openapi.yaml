@@ -1,0 +1,408 @@
+openapi: 3.0.0
+info:
+  title: Q&A Platform API
+  description: Mock API for a Q&A Platform with Authentication, Users, Questions, Answers, Topics, and Follows.
+  version: 1.0.0
+servers:
+  - url: http://localhost:3000
+    description: Local Mock Server
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+        role:
+          type: string
+          enum: [user, admin]
+        avatar:
+          type: string
+        bio:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    Question:
+      type: object
+      properties:
+        id:
+          type: integer
+        userId:
+          type: integer
+        topicId:
+          type: integer
+        title:
+          type: string
+        body:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        upvotes:
+          type: integer
+        downvotes:
+          type: integer
+        answerCount:
+          type: integer
+    Answer:
+      type: object
+      properties:
+        id:
+          type: integer
+        questionId:
+          type: integer
+        userId:
+          type: integer
+        body:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        upvotes:
+          type: integer
+        downvotes:
+          type: integer
+        isAccepted:
+          type: boolean
+    Topic:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        description:
+          type: string
+
+security:
+  - bearerAuth: []
+
+paths:
+  /login:
+    post:
+      summary: Authenticate user
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email:
+                  type: string
+                  example: admin@example.com
+                password:
+                  type: string
+                  example: password123
+      responses:
+        '200':
+          description: Successful login
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token:
+                    type: string
+                  user:
+                    $ref: '#/components/schemas/User'
+        '401':
+          description: Invalid credentials
+
+  /register:
+    post:
+      summary: Register a new user
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password]
+              properties:
+                name:
+                  type: string
+                  example: John Doe
+                email:
+                  type: string
+                  example: john@example.com
+                password:
+                  type: string
+                  example: password123
+      responses:
+        '201':
+          description: Registration successful
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token:
+                    type: string
+                  user:
+                    $ref: '#/components/schemas/User'
+        '400':
+          description: Email already exists
+
+  /logout:
+    post:
+      summary: Logout user
+      responses:
+        '200':
+          description: Successfully logged out
+
+  /questions:
+    get:
+      summary: Get all questions
+      security: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+          description: Pagination - page number
+        - name: limit
+          in: query
+          schema:
+            type: integer
+          description: Pagination - items per page
+        - name: search
+          in: query
+          schema:
+            type: string
+          description: Filter by question title substring
+        - name: topic
+          in: query
+          schema:
+            type: integer
+          description: Filter by topicId
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [latest, most_answered]
+          description: Sorting mode
+      responses:
+        '200':
+          description: List of questions
+          headers:
+            X-Total-Count:
+              description: Total items count for pagination
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Question'
+    post:
+      summary: Create a question
+      description: The userId will be automatically derived from the authenticated token.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [topicId, title, body]
+              properties:
+                topicId:
+                  type: integer
+                  example: 1
+                title:
+                  type: string
+                  example: How does React work?
+                body:
+                  type: string
+                  example: I am trying to understand the virtual DOM.
+      responses:
+        '201':
+          description: Question created
+        '401':
+          description: Unauthorized
+
+  /questions/{id}:
+    get:
+      summary: Get a question by ID
+      security: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: The question
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Question'
+        '404':
+          description: Not found
+    put:
+      summary: Edit a question
+      description: Only the owner of the question can perform this action.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                body:
+                  type: string
+      responses:
+        '200':
+          description: Question updated
+        '403':
+          description: Forbidden (Not the owner)
+        '404':
+          description: Not found
+    delete:
+      summary: Delete a question
+      description: Only admins can delete questions.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Question deleted
+        '403':
+          description: Forbidden (Not an admin)
+        '404':
+          description: Not found
+
+  /answers:
+    get:
+      summary: Get all answers
+      security: []
+      parameters:
+        - name: questionId
+          in: query
+          schema:
+            type: integer
+          description: Filter answers by a specific question
+      responses:
+        '200':
+          description: List of answers
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Answer'
+    post:
+      summary: Create an answer
+      description: The userId will be automatically derived from the authenticated token.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [questionId, body]
+              properties:
+                questionId:
+                  type: integer
+                body:
+                  type: string
+      responses:
+        '201':
+          description: Answer created
+        '401':
+          description: Unauthorized
+
+  /answers/{id}:
+    put:
+      summary: Edit an answer
+      description: Only the owner can edit the answer.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                body:
+                  type: string
+      responses:
+        '200':
+          description: Answer updated
+        '403':
+          description: Forbidden (Not the owner)
+    delete:
+      summary: Delete an answer
+      description: Only admins can delete answers.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Answer deleted
+        '403':
+          description: Forbidden (Not an admin)
+
+  /topics:
+    get:
+      summary: Get all topics
+      security: []
+      responses:
+        '200':
+          description: List of topics
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Topic'
+
+  /users:
+    get:
+      summary: Get all users
+      security: []
+      responses:
+        '200':
+          description: List of users
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/User'

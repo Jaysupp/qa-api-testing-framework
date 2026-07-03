@@ -1,0 +1,27 @@
+# Node.js
+node_modules/
+npm-debug.log
+yarn-error.log
+
+# Java / Maven
+target/
+*.class
+*.jar
+*.war
+*.ear
+
+# ExtentReports Local Output
+api-automation/target/
+
+# OS generated files
+.DS_Store
+Thumbs.db
+
+# IDEs and Editors
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Databases (if you don't want to commit the generated db.json)
+# db.json
